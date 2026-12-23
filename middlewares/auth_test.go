@@ -76,7 +76,7 @@ func checkAuth(t *testing.T, req *http.Request, code int) {
 		}
 		return josh.Ok("all is good")
 	}
-	v := func(token string) (User, error) {
+	v := func(_ josh.Req, token string) (User, error) {
 		if token == "secret" {
 			return "Aragorn", nil
 		}

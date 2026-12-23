@@ -7,7 +7,7 @@ import (
 	"github.com/orsinium-labs/josh"
 )
 
-type AuthValidator[U any] func(string) (U, error)
+type AuthValidator[U any] func(josh.Req, string) (U, error)
 
 // Authenticate the request using the provided validator before proceeding to the handler.
 //
@@ -23,14 +23,17 @@ type AuthValidator[U any] func(string) (U, error)
 // the authorization token.
 //
 // If the validator returns an error, that error is immediately returned
-// as an "Unathorized" response. Otherwise, the returned value (typically, the user
+// as an "Unauthorized" response. Otherwise, the returned value (typically, the user
 // or their ID) is added into the request context using [josh.WithSingleton].
 func Auth[U any](v AuthValidator[U], h josh.Handler) josh.Handler {
 	return func(r josh.Req) josh.Resp {
 		user, err := validateRequest(v, r)
 		if err != nil {
 			return josh.Unauthorized(
-				josh.Error{Detail: err.Error()},
+				josh.Error{
+					Detail: err.Error(),
+					Code:   "unauthorized",
+				},
 			)
 		}
 		r = josh.Must(josh.WithSingleton(r, user))
@@ -48,14 +51,14 @@ func validateRequest[U any](validator AuthValidator[U], r josh.Req) (U, error) {
 	token, hasPrefix := strings.CutPrefix(header, "Bearer ")
 	if !hasPrefix {
 		var def U
-		return def, errors.New("Unsupported Authorization type")
+		return def, errors.New("unsupported Authorization type")
 	}
 	token = strings.TrimSpace(token)
 	if token == "" {
 		var def U
-		return def, errors.New("Authorization token is empty")
+		return def, errors.New("authorization token is empty")
 	}
-	return validator(token)
+	return validator(r, token)
 }
 
 func validateWSRequest[U any](validator AuthValidator[U], r josh.Req) (U, error) {
@@ -63,7 +66,7 @@ func validateWSRequest[U any](validator AuthValidator[U], r josh.Req) (U, error)
 	headers := r.Header.Values("Sec-WebSocket-Protocol")
 	var def U
 	if len(headers) == 0 {
-		return def, errors.New("Authorization header not found")
+		return def, errors.New("authorization header not found")
 	}
 
 	foundAuth := false
@@ -73,10 +76,10 @@ func validateWSRequest[U any](validator AuthValidator[U], r josh.Req) (U, error)
 			if token == "Authorization" {
 				foundAuth = true
 			} else if foundAuth {
-				return validator(token)
+				return validator(r, token)
 			}
 		}
 	}
 
-	return def, errors.New("Authorization header not found")
+	return def, errors.New("authorization header not found")
 }

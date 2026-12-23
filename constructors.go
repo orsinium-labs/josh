@@ -95,6 +95,16 @@ func NotFound(err Error) Resp {
 	}
 }
 
+// Respond with 429 status code.
+//
+// https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+func TooManyRequests(err Error) Resp {
+	return Resp{
+		Status: statuses.TooManyRequests,
+		Errors: []Error{err},
+	}
+}
+
 // Respond with 500 status code.
 //
 // https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
